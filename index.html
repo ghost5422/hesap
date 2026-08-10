@@ -486,18 +486,24 @@
 
         document.getElementById('genVol').addEventListener('input', (e) => {
             document.getElementById('genVolVal').innerText = '%' + e.target.value;
-            if (genGain) genGain.gain.value = e.target.value / 100;
+            if (genGain && audioCtx) {
+                genGain.gain.setValueAtTime(parseFloat(e.target.value) / 100, audioCtx.currentTime);
+            }
         });
 
         document.getElementById('genHz').addEventListener('input', (e) => {
-            if (genOsc) genOsc.frequency.value = e.target.value;
+            if (genOsc && audioCtx) {
+                genOsc.frequency.setValueAtTime(parseFloat(e.target.value) || 440, audioCtx.currentTime);
+            }
         });
+
         document.getElementById('genType').addEventListener('change', (e) => {
             if (genOsc) genOsc.type = e.target.value;
         });
     }
 
-    async function initAudio() {
+    // AudioContext'in kesinleştiğinden ve canlı olduğundan emin olunur
+    async function ensureAudioContext() {
         if (!audioCtx) {
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             analyser = audioCtx.createAnalyser();
@@ -505,11 +511,13 @@
             analyser.smoothingTimeConstant = 0.8;
             requestAnimationFrame(analysisLoop);
         }
-        if (audioCtx.state === 'suspended') await audioCtx.resume();
+        if (audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+        }
     }
 
     async function toggleMic() {
-        await initAudio();
+        await ensureAudioContext();
         
         if (state.isMicActive) {
             if (micStream) micStream.getTracks().forEach(t => t.stop());
@@ -543,7 +551,7 @@
         const file = e.target.files[0];
         if (!file) return;
         
-        initAudio();
+        ensureAudioContext();
         const url = URL.createObjectURL(file);
         UI.audioPlayer.src = url;
         UI.audioPlayer.style.display = 'block';
@@ -829,38 +837,48 @@
         renderRecords();
     }
 
+    // --- SES ÜRETİCİ (GÜNCELLENMİŞ VE DÜZELTİLMİŞ) ---
     async function toggleGenerator() {
         const btnText = document.getElementById('textGenPlay');
         const btnIcon = document.getElementById('iconGenPlay');
         const btn = document.getElementById('btnGenPlay');
         
         if (genOsc) {
-            genOsc.stop();
-            genOsc.disconnect();
-            genGain.disconnect();
+            // Aktif osilatör varsa durdur
+            try {
+                genOsc.stop();
+                genOsc.disconnect();
+            } catch(e) {}
+            if (genGain) genGain.disconnect();
+            
             genOsc = null;
+            genGain = null;
+            
             btnText.innerText = 'Sinyal Üret';
             btnIcon.innerHTML = SVGS.play;
             btn.style.backgroundColor = 'var(--accent)';
             btn.style.color = '#000';
         } else {
-            await initAudio();
-            const hz = parseFloat(document.getElementById('genHz').value);
-            const type = document.getElementById('genType').value;
-            const vol = parseFloat(document.getElementById('genVol').value) / 100;
+            // Ses Motorunu Garantiye Al
+            await ensureAudioContext();
+
+            const hz = parseFloat(document.getElementById('genHz').value) || 440;
+            const type = document.getElementById('genType').value || 'sine';
+            const vol = (parseFloat(document.getElementById('genVol').value) || 25) / 100;
 
             genOsc = audioCtx.createOscillator();
             genGain = audioCtx.createGain();
             
             genOsc.type = type;
-            genOsc.frequency.value = hz;
-            genGain.gain.value = vol;
+            genOsc.frequency.setValueAtTime(hz, audioCtx.currentTime);
+            genGain.gain.setValueAtTime(vol, audioCtx.currentTime);
 
+            // Sadece hoparlöre/kulaklığa bağla (Analizöre göndermeyerek geri beslemeyi engeller)
             genOsc.connect(genGain);
-            genGain.connect(analyser);
             genGain.connect(audioCtx.destination);
             
             genOsc.start();
+            
             btnText.innerText = 'Durdur';
             btnIcon.innerHTML = SVGS.stop;
             btn.style.backgroundColor = 'transparent';
@@ -871,7 +889,11 @@
     function testRecord(hz) {
         document.getElementById('genHz').value = hz;
         if (!genOsc) toggleGenerator();
-        else genOsc.frequency.value = hz;
+        else {
+            if (genOsc && audioCtx) {
+                genOsc.frequency.setValueAtTime(hz, audioCtx.currentTime);
+            }
+        }
         window.scrollTo({ top: document.getElementById('genHz').offsetTop - 100, behavior: 'smooth' });
     }
 
