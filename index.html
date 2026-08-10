@@ -2,987 +2,826 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Frekans Analiz & Etiketleme</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Profesyonel Ses Frekansı Analizörü</title>
     <style>
         :root {
-            --bg-color: #0a0a0a;
-            --card-bg: #121212;
-            --card-hover: #1a1a1a;
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
             --text-main: #ffffff;
-            --text-muted: #888888;
-            --accent: #ffffff;
-            --accent-hover: #dddddd;
-            --border: #262626;
-            --radius: 6px;
-            --font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            --text-muted: #a0a0a0;
+            --accent-color: #00df9a;
+            --accent-hover: #00b37a;
+            --danger-color: #ff4757;
+            --border-radius: 16px;
+            --transition: all 0.3s ease;
         }
 
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: var(--font-family);
-            -webkit-font-smoothing: antialiased;
         }
 
         body {
             background-color: var(--bg-color);
             color: var(--text-main);
-            line-height: 1.5;
-            padding: 40px 20px;
-            padding-bottom: 80px;
-        }
-
-        .container {
-            max-width: 760px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.6;
+            padding: 20px;
+            max-width: 800px;
             margin: 0 auto;
         }
 
-        header {
-            margin-bottom: 40px;
-        }
-
-        h1 { font-size: 1.25rem; font-weight: 500; letter-spacing: -0.5px; margin-bottom: 4px; }
-        h2 { font-size: 0.9rem; color: var(--text-muted); font-weight: 400; }
-
         .card {
             background-color: var(--card-bg);
-            border-radius: var(--radius);
+            border-radius: var(--border-radius);
             padding: 24px;
             margin-bottom: 24px;
-            border: 1px solid var(--border);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
         }
 
-        .card h3 {
-            font-size: 0.85rem;
+        h2 {
+            font-size: 1.2rem;
+            margin-bottom: 16px;
+            color: var(--text-muted);
             text-transform: uppercase;
             letter-spacing: 1px;
-            color: var(--text-muted);
-            margin-bottom: 20px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 8px;
         }
 
-        /* Ana Tanıma Ekranı */
+        /* Ana Ekran */
         .main-display {
             text-align: center;
-            padding: 60px 20px;
-            position: relative;
-            min-height: 280px;
+            padding: 40px 20px;
+        }
+
+        .freq-value {
+            font-size: 4.5rem;
+            font-weight: 800;
+            color: var(--accent-color);
+            font-variant-numeric: tabular-nums;
+            line-height: 1.2;
+        }
+
+        .freq-unit {
+            font-size: 2rem;
+            color: var(--text-muted);
+            font-weight: normal;
+        }
+
+        .status-text {
+            font-size: 1rem;
+            color: var(--text-muted);
+            margin-top: 10px;
+            min-height: 24px;
+        }
+
+        .indicators {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 20px;
+            font-size: 0.9rem;
+        }
+
+        .indicator-box {
+            background: #2a2a2a;
+            padding: 8px 16px;
+            border-radius: 8px;
             display: flex;
             flex-direction: column;
-            justify-content: center;
             align-items: center;
-            transition: border-color 0.3s ease;
+            min-width: 120px;
         }
 
-        .status-badge {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: var(--text-muted);
-        }
-
-        .status-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background-color: var(--border);
-        }
-
-        .detected-label {
-            font-size: clamp(3rem, 8vw, 5rem);
-            font-weight: 300;
-            letter-spacing: -2px;
-            margin: 10px 0;
-            line-height: 1;
-            word-break: break-word;
-        }
-
-        .detected-hz {
-            font-size: 1.1rem;
-            color: var(--text-muted);
-            font-weight: 400;
-            letter-spacing: 1px;
-        }
-
-        .confidence {
-            margin-top: 15px;
-            font-size: 0.85rem;
-            color: var(--text-muted);
-        }
-
-        /* Grafik */
-        canvas {
+        .signal-bar-container {
             width: 100%;
-            height: 100px;
-            background: #000;
-            border-radius: 4px;
-            margin-bottom: 20px;
-            border: 1px solid var(--border);
+            height: 6px;
+            background: #444;
+            border-radius: 3px;
+            margin-top: 8px;
+            overflow: hidden;
         }
 
-        /* Butonlar & Kontroller */
-        .flex-row {
+        .signal-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--accent-color);
+            transition: width 0.1s linear;
+        }
+
+        /* Butonlar */
+        .btn-group {
             display: flex;
             gap: 12px;
             flex-wrap: wrap;
             margin-bottom: 16px;
         }
-        
-        .flex-row > * { flex: 1; min-width: 140px; }
 
         button {
-            background-color: var(--card-hover);
+            background-color: #333;
             color: var(--text-main);
-            border: 1px solid var(--border);
-            padding: 12px 16px;
-            border-radius: var(--radius);
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
             cursor: pointer;
-            font-size: 0.9rem;
-            font-weight: 500;
-            transition: all 0.2s;
+            transition: var(--transition);
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
+            flex: 1;
+            min-width: 140px;
         }
 
-        button:hover { background-color: var(--border); }
-        button.primary { background-color: var(--accent); color: #000; border-color: var(--accent); }
-        button.primary:hover { background-color: var(--accent-hover); }
-        button:disabled { opacity: 0.4; cursor: not-allowed; }
+        button:hover {
+            background-color: #444;
+            transform: translateY(-2px);
+        }
 
-        input, select {
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.primary {
+            background-color: var(--accent-color);
+            color: #000;
+        }
+
+        button.primary:hover {
+            background-color: var(--accent-hover);
+        }
+
+        button.danger {
+            background-color: transparent;
+            border: 1px solid var(--danger-color);
+            color: var(--danger-color);
+        }
+
+        button.danger:hover {
+            background-color: rgba(255, 71, 87, 0.1);
+        }
+
+        /* Grafik (Canvas) */
+        .canvas-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        canvas {
             width: 100%;
-            padding: 12px 14px;
-            background: var(--bg-color);
-            border: 1px solid var(--border);
-            color: var(--text-main);
-            border-radius: var(--radius);
-            font-size: 0.95rem;
-            margin-bottom: 12px;
-            transition: border-color 0.2s;
+            height: 120px;
+            background-color: #0a0a0a;
+            border-radius: 8px;
+            border: 1px solid #333;
         }
 
-        input:focus, select:focus { outline: none; border-color: var(--accent); }
+        .canvas-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: -5px;
+        }
 
-        .form-group { margin-bottom: 16px; }
-        .form-group label { display: block; margin-bottom: 6px; font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        /* Form Elemanları */
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
 
-        /* Kayıt Listesi */
-        .record-card {
-            border-bottom: 1px solid var(--border);
-            padding: 16px 0;
+        input[type="number"], input[type="file"] {
+            flex: 1;
+            background: #2a2a2a;
+            border: 1px solid #444;
+            color: white;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 1rem;
+            min-width: 150px;
+        }
+        
+        input[type="file"] {
+            padding: 9px;
+            font-size: 0.9rem;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--accent-color);
+        }
+
+        /* Liste */
+        .saved-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .saved-item {
+            background: #2a2a2a;
+            padding: 16px;
+            border-radius: 8px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
         }
-        .record-card:last-child { border-bottom: none; }
-        .record-info { display: flex; flex-direction: column; gap: 4px; }
-        .record-title { font-weight: 500; font-size: 1rem; }
-        .record-hz { color: var(--text-muted); font-size: 0.85rem; font-family: monospace; }
-        .record-actions { display: flex; gap: 8px; }
-        .record-actions button { padding: 8px; min-width: auto; }
 
-        /* Modal */
-        .modal-overlay {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.85);
-            backdrop-filter: blur(4px);
-            display: none; justify-content: center; align-items: center;
-            z-index: 1000; padding: 20px;
+        .saved-info {
+            display: flex;
+            flex-direction: column;
         }
-        .modal {
-            background: var(--card-bg); border-radius: var(--radius);
-            width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto;
-            padding: 30px; border: 1px solid var(--border);
+
+        .saved-freq {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--accent-color);
         }
-        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
-        .modal-header h3 { margin: 0; }
-        .modal-close { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; }
-        .modal-close:hover { color: var(--text-main); background: none; }
 
-        /* Sliders */
-        .range-wrap { display: flex; align-items: center; gap: 12px; }
-        .range-wrap input[type="range"] { flex: 1; margin: 0; cursor: pointer; accent-color: var(--accent); }
-        .range-value { min-width: 45px; text-align: right; font-family: monospace; font-size: 0.9rem; color: var(--text-muted); }
+        .saved-date {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
 
-        .hidden { display: none !important; }
+        .saved-actions {
+            display: flex;
+            gap: 8px;
+        }
         
-        /* SVG Icons */
-        svg { width: 18px; height: 18px; stroke-width: 1.5; stroke: currentColor; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+        .saved-actions button {
+            min-width: auto;
+            padding: 8px 12px;
+            font-size: 0.9rem;
+        }
 
-        @media (max-width: 480px) {
-            .flex-row { flex-direction: column; gap: 10px; }
-            .record-card { flex-direction: column; align-items: flex-start; gap: 12px; }
-            .record-actions { width: 100%; }
-            .record-actions button { flex: 1; }
+        #fileResult {
+            margin-top: 12px;
+            font-size: 1.1rem;
+            color: var(--accent-color);
+            font-weight: bold;
+        }
+        
+        #genStatus {
+            margin-top: 10px;
+            color: var(--accent-color);
+            font-weight: 600;
+        }
+
+        @media (max-width: 600px) {
+            .freq-value { font-size: 3.5rem; }
+            .freq-unit { font-size: 1.5rem; }
+            .indicator-box { min-width: 100px; padding: 8px; }
         }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <header>
-        <h1>Frekans Analiz Arayüzü</h1>
-        <h2>Sinyal tespiti ve etiketleme sistemi</h2>
-    </header>
-
-    <!-- Ana Ekran -->
-    <div class="card main-display" id="mainDisplay">
-        <div class="status-badge">
-            <div class="status-dot" id="statusDot"></div>
-            <span id="statusText">Sistem Beklemede</span>
-        </div>
-        <div class="detected-label" id="mainLabel">--</div>
-        <div class="detected-hz" id="mainHz">Analiz için mikrofonu başlatın</div>
-        <div class="confidence hidden" id="mainConfidence">Eşleşme: --%</div>
-    </div>
-
-    <!-- Analiz ve Kontroller -->
-    <div class="card">
-        <h3>
-            <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
-            Spektrum Analizi
-        </h3>
-        <canvas id="visualizer"></canvas>
+    <!-- 1. Ana Ekran & 10. Sinyal / 11. Güven -->
+    <div class="card main-display">
+        <div class="freq-value" id="displayFreq">--<span class="freq-unit"> Hz</span></div>
+        <div class="status-text" id="statusText">Mikrofon kapalı</div>
         
-        <div class="flex-row">
-            <button class="primary" id="btnMic" onclick="toggleMic()">
-                <svg viewBox="0 0 24 24" id="micIcon"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
-                <span id="btnMicText">Kayda Başla</span>
-            </button>
-            <button onclick="openSettings()">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-                Ayarlar
-            </button>
+        <div class="indicators">
+            <div class="indicator-box">
+                <span>Güven</span>
+                <span id="confidenceText" style="font-weight: bold; color: white;">—</span>
+            </div>
+            <div class="indicator-box">
+                <span>Sinyal Seviyesi</span>
+                <div class="signal-bar-container">
+                    <div class="signal-bar" id="signalBar"></div>
+                </div>
+                <span id="signalText" style="font-size: 0.75rem; margin-top: 4px;">%0</span>
+            </div>
         </div>
-        <div class="flex-row">
-            <input type="file" id="audioFileInput" accept="audio/*" class="hidden" onchange="handleAudioFile(event)">
-            <button onclick="document.getElementById('audioFileInput').click()">
-                <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-                Ses Dosyası Yükle
-            </button>
-        </div>
-        <audio id="audioPlayer" controls style="width: 100%; display: none; margin-top: 12px; border-radius: 4px;"></audio>
     </div>
 
-    <!-- Yeni Frekans Öğretme -->
+    <!-- 2. Mikrofon Kontrolleri & 8. Kaydet / Aktar -->
     <div class="card">
-        <h3>
-            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            Sinyal Tanımlama
-        </h3>
-        <div class="flex-row">
-            <div class="form-group" style="flex: 2;">
-                <label>Etiket Adı</label>
-                <input type="text" id="teachLabel" placeholder="Örn: Sistem A">
-            </div>
-            <div class="form-group" style="flex: 1;">
-                <label>Frekans (Hz)</label>
-                <input type="number" id="teachHz" placeholder="0.0" step="0.1">
-            </div>
+        <h2>Mikrofon Analizi</h2>
+        <div class="btn-group">
+            <button id="btnStartMic" class="primary">🎙️ Mikrofonu Başlat</button>
+            <button id="btnStopMic" class="danger">⏹ Durdur</button>
         </div>
-        <div class="flex-row">
-            <button onclick="startTeaching()" id="btnTeachMic">
-                <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path></svg>
-                Ortamdan Dinle
-            </button>
-            <button class="primary" onclick="saveFrequency()">
-                <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-                Sisteme Kaydet
-            </button>
+        <div class="btn-group">
+            <button id="btnSaveFreq">💾 Frekansı Kaydet</button>
+            <button id="btnUseDetected">↔ Algılananı Kullan</button>
         </div>
-        <div id="teachStatus" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 12px;"></div>
     </div>
 
-    <!-- Öğretilen Frekanslar -->
+    <!-- 9. Grafikler -->
     <div class="card">
-        <h3>
-            <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-            Tanımlı Sinyaller
-        </h3>
-        <div id="recordsList">
-            <p style="color: var(--border); font-size: 0.9rem;">Kayıt bulunamadı.</p>
+        <h2>Canlı Grafikler</h2>
+        <div class="canvas-container">
+            <div class="canvas-label">Ses Dalgası (Zaman Alanı)</div>
+            <canvas id="waveCanvas"></canvas>
+            <div class="canvas-label">Frekans Spektrumu (FFT)</div>
+            <canvas id="specCanvas"></canvas>
         </div>
     </div>
 
-    <!-- Frekans Üretici -->
+    <!-- 6. Frekans Ses Üretici & 7. Ses Seviyesi -->
     <div class="card">
-        <h3>
-            <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
-            Sinyal Üretici
-        </h3>
-        <div class="flex-row">
-            <div class="form-group">
-                <label>Çıkış Frekansı (Hz)</label>
-                <input type="number" id="genHz" value="440">
-            </div>
-            <div class="form-group">
-                <label>Dalga Tipi</label>
-                <select id="genType">
-                    <option value="sine">Sinüs (Sine)</option>
-                    <option value="square">Kare (Square)</option>
-                    <option value="triangle">Üçgen (Triangle)</option>
-                    <option value="sawtooth">Testere (Sawtooth)</option>
-                </select>
-            </div>
+        <h2>Frekans Üretici</h2>
+        <div class="input-group">
+            <input type="number" id="genFreqInput" placeholder="Örn: 432" step="0.1" min="20" max="20000" value="440">
+            <span style="color: var(--text-muted);">Hz</span>
         </div>
-        <div class="form-group">
-            <label>Genlik / Ses Seviyesi</label>
-            <div class="range-wrap">
-                <input type="range" id="genVol" min="0" max="100" value="25">
-                <span class="range-value" id="genVolVal">%25</span>
-            </div>
+        <div class="btn-group">
+            <button id="btnPlayGen" class="primary">▶️ Sesi Çal</button>
+            <button id="btnStopGen" class="danger">⏹ Sesi Durdur</button>
         </div>
-        <div class="flex-row">
-            <button class="primary" id="btnGenPlay" onclick="toggleGenerator()">
-                <svg viewBox="0 0 24 24" id="iconGenPlay"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-                <span id="textGenPlay">Sinyal Üret</span>
-            </button>
+        <div id="genStatus"></div>
+        <div class="slider-container">
+            <span style="font-size: 0.9rem; color: var(--text-muted);">Ses:</span>
+            <span style="font-size: 0.8rem;" id="volLabel">25%</span>
+            <input type="range" id="volSlider" min="0" max="100" value="25">
         </div>
     </div>
-</div>
 
-<!-- Ayarlar Modalı -->
-<div class="modal-overlay" id="settingsModal">
-    <div class="modal">
-        <div class="modal-header">
-            <h3>Konfigürasyon</h3>
-            <button class="modal-close" onclick="closeSettings()">
-                <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-            </button>
+    <!-- 5. Kayıtlı Frekanslar -->
+    <div class="card">
+        <h2>Kaydedilen Frekanslar</h2>
+        <ul class="saved-list" id="savedList">
+            <!-- JavaScript ile doldurulacak -->
+        </ul>
+    </div>
+
+    <!-- 12. Ses Dosyası Analizi -->
+    <div class="card">
+        <h2>Ses Dosyası Analizi</h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">Seçilen dosyanın içindeki temel frekansı analiz eder (Sample rate değerini değil, gerçek sesi hesaplar).</p>
+        <div class="input-group">
+            <input type="file" id="fileInput" accept="audio/*">
+            <button id="btnAnalyzeFile" class="primary">Frekansı Analiz Et</button>
         </div>
+        <div id="fileResult"></div>
+    </div>
+
+    <script>
+        /** ----- GLOBAL DEĞİŞKENLER & WEB AUDIO API ----- **/
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
         
-        <div class="form-group">
-            <label>Eşleşme Toleransı (± %)</label>
-            <div class="range-wrap">
-                <input type="range" id="setTolerance" min="0.1" max="15" step="0.1" value="3.0">
-                <span class="range-value" id="setToleranceVal">%3.0</span>
-            </div>
-        </div>
-
-        <div class="form-group">
-            <label>Gürültü Eşiği (Min Ses Seviyesi)</label>
-            <div class="range-wrap">
-                <input type="range" id="setMinVol" min="1" max="50" value="5">
-                <span class="range-value" id="setMinVolVal">%5</span>
-            </div>
-        </div>
-
-        <div class="form-group">
-            <label>Minimum Güven Skoru (%)</label>
-            <div class="range-wrap">
-                <input type="range" id="setMinConf" min="50" max="99" value="80">
-                <span class="range-value" id="setMinConfVal">%80</span>
-            </div>
-        </div>
-
-        <div class="form-group">
-            <label>Analiz Kararlılığı (Kare Sayısı)</label>
-            <div class="range-wrap">
-                <input type="range" id="setStability" min="1" max="20" value="5">
-                <span class="range-value" id="setStabilityVal">5</span>
-            </div>
-        </div>
-
-        <div style="height: 1px; background: var(--border); margin: 24px 0;"></div>
+        // Analiz değişkenleri
+        let micStream = null;
+        let analyser = null;
+        let mediaStreamSource = null;
+        let rafId = null;
+        let currentDetectedFreq = null;
         
-        <div class="form-group">
-            <label>Veritabanı İşlemleri</label>
-            <div class="flex-row">
-                <button onclick="exportData()">
-                    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                    Dışa Aktar
-                </button>
-                <button onclick="document.getElementById('importFile').click()">
-                    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                    İçe Aktar
-                </button>
-                <input type="file" id="importFile" accept=".json" class="hidden" onchange="importData(event)">
-            </div>
-            <button style="width: 100%; margin-top: 8px; color: #ff5555; border-color: #331111;" onclick="clearAllData()">
-                <svg viewBox="0 0 24 24" style="stroke: #ff5555;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                Tüm Kayıtları Sil
-            </button>
-        </div>
-    </div>
-</div>
+        // Üretici değişkenleri
+        let oscillator = null;
+        let masterGain = null;
+        let isPlayingGen = false;
 
-<script>
-    const state = {
-        isMicActive: false,
-        isTeaching: false,
-        teachBuffer: [],
-        history: [],
-        tags: [],
-        settings: {
-            tolerancePct: 3.0,
-            minVolume: 5,
-            minConfidence: 80,
-            stabilityFrames: 5
-        }
-    };
+        // Ayarlar
+        const FFT_SIZE = 4096;
+        const MIN_RMS = 0.01; // Sessizlik eşiği
 
-    let audioCtx, analyser, micStream, mediaSource, fileSource, genOsc, genGain;
-    const FFT_SIZE = 4096;
+        // DOM Elementleri
+        const elDisplayFreq = document.getElementById('displayFreq');
+        const elStatusText = document.getElementById('statusText');
+        const elConfidenceText = document.getElementById('confidenceText');
+        const elSignalBar = document.getElementById('signalBar');
+        const elSignalText = document.getElementById('signalText');
+        
+        const waveCanvas = document.getElementById('waveCanvas');
+        const specCanvas = document.getElementById('specCanvas');
+        const waveCtx = waveCanvas.getContext('2d');
+        const specCtx = specCanvas.getContext('2d');
 
-    const UI = {
-        mainDisplay: document.getElementById('mainDisplay'),
-        mainLabel: document.getElementById('mainLabel'),
-        mainHz: document.getElementById('mainHz'),
-        mainConf: document.getElementById('mainConfidence'),
-        statusText: document.getElementById('statusText'),
-        statusDot: document.getElementById('statusDot'),
-        canvas: document.getElementById('visualizer'),
-        btnMic: document.getElementById('btnMic'),
-        btnMicText: document.getElementById('btnMicText'),
-        micIcon: document.getElementById('micIcon'),
-        recordsList: document.getElementById('recordsList'),
-        audioPlayer: document.getElementById('audioPlayer')
-    };
-    
-    const canvasCtx = UI.canvas.getContext('2d');
+        const elGenFreqInput = document.getElementById('genFreqInput');
+        const elVolSlider = document.getElementById('volSlider');
+        const elVolLabel = document.getElementById('volLabel');
+        const elGenStatus = document.getElementById('genStatus');
+        const elSavedList = document.getElementById('savedList');
+        const elFileResult = document.getElementById('fileResult');
 
-    const SVGS = {
-        mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line>',
-        stop: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>',
-        play: '<polygon points="5 3 19 12 5 21 5 3"></polygon>'
-    };
-
-    function init() {
-        loadData();
-        setupEventListeners();
-        renderRecords();
-        updateUIState('idle');
-    }
-
-    function setupEventListeners() {
-        const bindSlider = (id, stateKey, suffix = '') => {
-            const el = document.getElementById(id);
-            const valEl = document.getElementById(id + 'Val');
-            el.value = state.settings[stateKey];
-            valEl.innerText = el.value + suffix;
-            el.addEventListener('input', (e) => {
-                state.settings[stateKey] = parseFloat(e.target.value);
-                valEl.innerText = e.target.value + suffix;
-                saveData();
-            });
-        };
-
-        bindSlider('setTolerance', 'tolerancePct', '%');
-        bindSlider('setMinVol', 'minVolume', '%');
-        bindSlider('setMinConf', 'minConfidence', '%');
-        bindSlider('setStability', 'stabilityFrames', '');
-
-        document.getElementById('genVol').addEventListener('input', (e) => {
-            document.getElementById('genVolVal').innerText = '%' + e.target.value;
-            if (genGain && audioCtx) {
-                genGain.gain.setValueAtTime(parseFloat(e.target.value) / 100, audioCtx.currentTime);
+        /** ----- YARDIMCI FONKSİYONLAR ----- **/
+        
+        // Safari ve modern tarayıcılar için AudioContext başlatıcı (User Gesture ile tetiklenmeli)
+        function initAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
             }
-        });
-
-        document.getElementById('genHz').addEventListener('input', (e) => {
-            if (genOsc && audioCtx) {
-                genOsc.frequency.setValueAtTime(parseFloat(e.target.value) || 440, audioCtx.currentTime);
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
             }
-        });
-
-        document.getElementById('genType').addEventListener('change', (e) => {
-            if (genOsc) genOsc.type = e.target.value;
-        });
-    }
-
-    // AudioContext'in kesinleştiğinden ve canlı olduğundan emin olunur
-    async function ensureAudioContext() {
-        if (!audioCtx) {
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            analyser = audioCtx.createAnalyser();
-            analyser.fftSize = FFT_SIZE;
-            analyser.smoothingTimeConstant = 0.8;
-            requestAnimationFrame(analysisLoop);
         }
-        if (audioCtx.state === 'suspended') {
-            await audioCtx.resume();
-        }
-    }
 
-    async function toggleMic() {
-        await ensureAudioContext();
-        
-        if (state.isMicActive) {
-            if (micStream) micStream.getTracks().forEach(t => t.stop());
-            if (mediaSource) mediaSource.disconnect();
-            state.isMicActive = false;
+        // Canvas boyutlarını ayarla
+        function resizeCanvases() {
+            waveCanvas.width = waveCanvas.parentElement.clientWidth;
+            specCanvas.width = specCanvas.parentElement.clientWidth;
+        }
+        window.addEventListener('resize', resizeCanvases);
+        resizeCanvases();
+
+        /** ----- PITCH DETECTION (Autocorrelation Algoritması) ----- **/
+        // Oktav hatalarını en aza indiren ve temel frekansı bulan algoritma.
+        function autoCorrelate(buffer, sampleRate) {
+            let SIZE = buffer.length;
+            let rms = 0;
+
+            // RMS (Sinyal Gücü) hesapla
+            for (let i = 0; i < SIZE; i++) {
+                let val = buffer[i];
+                rms += val * val;
+            }
+            rms = Math.sqrt(rms / SIZE);
             
-            UI.btnMicText.innerText = 'Kayda Başla';
-            UI.micIcon.innerHTML = SVGS.mic;
-            UI.btnMic.style.backgroundColor = 'var(--accent)';
-            UI.btnMic.style.color = '#000';
-            updateUIState('idle');
-        } else {
-            try {
-                micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-                mediaSource = audioCtx.createMediaStreamSource(micStream);
-                mediaSource.connect(analyser);
-                state.isMicActive = true;
-                
-                UI.btnMicText.innerText = 'Durdur';
-                UI.micIcon.innerHTML = SVGS.stop;
-                UI.btnMic.style.backgroundColor = 'transparent';
-                UI.btnMic.style.color = 'var(--text-main)';
-                updateUIState('listening');
-            } catch (err) {
-                console.error(err);
+            if (rms < MIN_RMS) return { pitch: -1, confidence: 0, rms: rms }; // Yeterli ses yok
+
+            // Kırpma (Sessiz kısımları atla)
+            let r1 = 0, r2 = SIZE - 1, thres = 0.2;
+            for (let i = 0; i < SIZE / 2; i++) {
+                if (Math.abs(buffer[i]) < thres) { r1 = i; break; }
             }
-        }
-    }
-
-    function handleAudioFile(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        
-        ensureAudioContext();
-        const url = URL.createObjectURL(file);
-        UI.audioPlayer.src = url;
-        UI.audioPlayer.style.display = 'block';
-        
-        if (!fileSource) {
-            fileSource = audioCtx.createMediaElementSource(UI.audioPlayer);
-            fileSource.connect(analyser);
-            fileSource.connect(audioCtx.destination);
-        }
-        
-        UI.audioPlayer.play();
-        state.isMicActive = true;
-        updateUIState('listening');
-    }
-
-    function autoCorrelate(buf, sampleRate) {
-        let SIZE = buf.length;
-        let rms = 0;
-        for (let i = 0; i < SIZE; i++) rms += buf[i] * buf[i];
-        rms = Math.sqrt(rms / SIZE);
-        
-        if (rms < (state.settings.minVolume / 100)) return -1;
-
-        let r1 = 0, r2 = SIZE - 1, thres = 0.2;
-        for (let i = 0; i < SIZE / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
-        for (let i = 1; i < SIZE / 2; i++) if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
-        
-        buf = buf.slice(r1, r2);
-        SIZE = buf.length;
-
-        let c = new Array(SIZE).fill(0);
-        for (let i = 0; i < SIZE; i++) {
-            for (let j = 0; j < SIZE - i; j++) {
-                c[i] = c[i] + buf[j] * buf[j + i];
+            for (let i = 1; i < SIZE / 2; i++) {
+                if (Math.abs(buffer[SIZE - i]) < thres) { r2 = SIZE - i; break; }
             }
-        }
+            buffer = buffer.slice(r1, r2);
+            SIZE = buffer.length;
 
-        let d = 0; while (c[d] > c[d + 1]) d++;
-        let maxval = -1, maxpos = -1;
-        for (let i = d; i < SIZE; i++) {
-            if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
-        }
-        let T0 = maxpos;
-        
-        let x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
-        let a = (x1 + x3 - 2 * x2) / 2;
-        let b = (x3 - x1) / 2;
-        if (a) T0 = T0 - b / (2 * a);
-
-        return sampleRate / T0;
-    }
-
-    function analysisLoop() {
-        requestAnimationFrame(analysisLoop);
-        if (!analyser) return;
-
-        const w = UI.canvas.width = UI.canvas.offsetWidth;
-        const h = UI.canvas.height = UI.canvas.offsetHeight;
-        
-        const timeData = new Float32Array(analyser.fftSize);
-        analyser.getFloatTimeDomainData(timeData);
-        
-        const freqData = new Uint8Array(analyser.frequencyBinCount);
-        analyser.getByteFrequencyData(freqData);
-
-        canvasCtx.clearRect(0, 0, w, h);
-
-        const barWidth = (w / freqData.length) * 2.5;
-        let x = 0;
-        for (let i = 0; i < freqData.length; i++) {
-            const barHeight = (freqData[i] / 255) * (h / 2);
-            canvasCtx.fillStyle = `#333333`;
-            canvasCtx.fillRect(x, h - barHeight, barWidth, barHeight);
-            x += barWidth + 1;
-        }
-
-        canvasCtx.lineWidth = 1.5;
-        canvasCtx.strokeStyle = '#ffffff';
-        canvasCtx.beginPath();
-        const sliceWidth = w * 1.0 / timeData.length;
-        x = 0;
-        for (let i = 0; i < timeData.length; i++) {
-            const v = timeData[i] * 0.5; 
-            const y = (h / 4) + (v * h / 2);
-            if (i === 0) canvasCtx.moveTo(x, y);
-            else canvasCtx.lineTo(x, y);
-            x += sliceWidth;
-        }
-        canvasCtx.stroke();
-
-        if (!state.isMicActive && (!UI.audioPlayer.paused && !UI.audioPlayer.ended) === false) return;
-
-        let detectedHz = autoCorrelate(timeData, audioCtx.sampleRate);
-        
-        if (state.isTeaching) {
-            if (detectedHz !== -1 && detectedHz > 20 && detectedHz < 20000) {
-                state.teachBuffer.push(detectedHz);
-            }
-            return; 
-        }
-
-        processDetectedPitch(detectedHz, w, h);
-    }
-
-    function processDetectedPitch(hz, canvasW, canvasH) {
-        if (hz === -1 || isNaN(hz) || hz < 20 || hz > 20000) {
-            updateHistory(null);
-            return;
-        }
-
-        const nyquist = audioCtx.sampleRate / 2;
-        const markerX = (hz / nyquist) * canvasW;
-        canvasCtx.fillStyle = '#ffffff';
-        canvasCtx.fillRect(markerX, 0, 1, canvasH);
-
-        let bestMatch = null;
-        let highestConf = 0;
-
-        for (const tag of state.tags) {
-            const diffRatio = Math.abs(hz - tag.hz) / tag.hz * 100;
-            if (diffRatio <= state.settings.tolerancePct) {
-                const confRange = 100 - state.settings.minConfidence;
-                let conf = 100 - (diffRatio / state.settings.tolerancePct) * confRange;
-                
-                if (conf >= state.settings.minConfidence && conf > highestConf) {
-                    highestConf = conf;
-                    bestMatch = { ...tag, detectedHz: hz, conf: conf };
+            // Autocorrelation hesaplama
+            let c = new Array(SIZE).fill(0);
+            for (let i = 0; i < SIZE; i++) {
+                for (let j = 0; j < SIZE - i; j++) {
+                    c[i] = c[i] + buffer[j] * buffer[j + i];
                 }
             }
-        }
 
-        if (bestMatch) {
-            updateHistory(bestMatch);
-        } else {
-            updateHistory({ label: null, detectedHz: hz, conf: 0, isUnknown: true });
-        }
-    }
-
-    function updateHistory(result) {
-        state.history.push(result);
-        if (state.history.length > state.settings.stabilityFrames) {
-            state.history.shift();
-        }
-
-        const counts = {};
-        let validFrames = 0;
-
-        state.history.forEach(res => {
-            if (res === null) return;
-            validFrames++;
-            const key = res.label || 'UNKNOWN_FREQ';
-            counts[key] = (counts[key] || 0) + 1;
-        });
-
-        if (validFrames < Math.ceil(state.settings.stabilityFrames / 2)) {
-            updateUIState('waiting');
-            return;
-        }
-
-        let dominantLabelKey = null;
-        let maxCount = 0;
-        for (const [key, count] of Object.entries(counts)) {
-            if (count > maxCount) { maxCount = count; dominantLabelKey = key; }
-        }
-
-        const finalResult = [...state.history].reverse().find(r => r && (r.label || 'UNKNOWN_FREQ') === dominantLabelKey);
-
-        if (finalResult.isUnknown) {
-            updateUIState('raw', finalResult.detectedHz);
-        } else {
-            updateUIState('recognized', finalResult.detectedHz, finalResult.label, finalResult.conf);
-        }
-    }
-
-    function updateUIState(mode, hz = null, label = '', conf = 0) {
-        const formatHz = val => val ? val.toFixed(1) + ' Hz' : '--';
-        
-        UI.mainDisplay.style.borderColor = 'transparent';
-        UI.mainConf.classList.add('hidden');
-
-        switch(mode) {
-            case 'idle':
-                UI.statusDot.style.background = 'var(--border)';
-                UI.statusText.innerText = 'Beklemede';
-                UI.mainLabel.innerText = '--';
-                UI.mainLabel.style.color = 'var(--border)';
-                UI.mainHz.innerText = 'Analiz için başlatın';
-                break;
-            case 'waiting':
-                UI.statusDot.style.background = 'var(--text-muted)';
-                UI.statusText.innerText = 'Sinyal Bekleniyor...';
-                UI.mainLabel.innerText = '...';
-                UI.mainLabel.style.color = 'var(--text-muted)';
-                UI.mainHz.innerText = 'Sessizlik tespit edildi';
-                break;
-            case 'raw':
-                UI.statusDot.style.background = 'var(--text-muted)';
-                UI.statusText.innerText = 'Tanımsız Sinyal';
-                UI.mainLabel.innerText = formatHz(hz);
-                UI.mainLabel.style.color = 'var(--text-main)';
-                UI.mainHz.innerText = 'Kayıt dışı frekans tespit edildi';
-                break;
-            case 'recognized':
-                UI.statusDot.style.background = 'var(--text-main)';
-                UI.statusText.innerText = 'Sinyal Eşleşti';
-                UI.mainLabel.innerText = label;
-                UI.mainLabel.style.color = 'var(--text-main)';
-                UI.mainHz.innerText = formatHz(hz);
-                
-                UI.mainConf.innerText = `Güven Skoru: %${conf.toFixed(1)}`;
-                UI.mainConf.classList.remove('hidden');
-                break;
-        }
-    }
-
-    async function startTeaching() {
-        if (!state.isMicActive) await toggleMic();
-        
-        state.isTeaching = true;
-        state.teachBuffer = [];
-        const btn = document.getElementById('btnTeachMic');
-        const status = document.getElementById('teachStatus');
-        const originalHtml = btn.innerHTML;
-        
-        btn.disabled = true;
-        btn.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg> Analiz Ediliyor...';
-        status.innerText = "Sinyali stabil tutun...";
-
-        setTimeout(() => {
-            state.isTeaching = false;
-            btn.disabled = false;
-            btn.innerHTML = originalHtml;
+            // İlk düşüşten sonraki tepe noktasını (pik) bul
+            let d = 0;
+            while (c[d] > c[d + 1]) d++;
             
-            if (state.teachBuffer.length === 0) {
-                status.innerText = "Sinyal tespit edilemedi.";
+            let maxval = -1, maxpos = -1;
+            for (let i = d; i < SIZE; i++) {
+                if (c[i] > maxval) {
+                    maxval = c[i];
+                    maxpos = i;
+                }
+            }
+            let T0 = maxpos;
+            let pitch = sampleRate / T0;
+            
+            // Güven oranı
+            let confidence = c[0] === 0 ? 0 : maxval / c[0];
+
+            // Parabolik İnterpolasyon (Daha hassas Hz değeri için)
+            let x0 = maxpos;
+            let x1 = maxpos - 1;
+            let x2 = maxpos + 1;
+            if (x1 >= 0 && x2 < SIZE) {
+                let y1 = c[x1], y2 = c[x2], y0 = c[x0];
+                let a = (y1 + y2 - 2 * y0) / 2;
+                let b = (y2 - y1) / 2;
+                if (a !== 0) {
+                    x0 = x0 - b / (2 * a);
+                    pitch = sampleRate / x0;
+                }
+            }
+
+            return { pitch: pitch, confidence: confidence, rms: rms };
+        }
+
+        /** ----- MİKROFON VE GERÇEK ZAMANLI ANALİZ ----- **/
+        async function startMicrophone() {
+            try {
+                initAudioContext();
+                micStream = await navigator.mediaDevices.getUserMedia({ 
+                    audio: {
+                        echoCancellation: false,
+                        autoGainControl: false,
+                        noiseSuppression: false
+                    } 
+                });
+                
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = FFT_SIZE;
+                
+                mediaStreamSource = audioCtx.createMediaStreamSource(micStream);
+                mediaStreamSource.connect(analyser);
+                
+                elStatusText.textContent = "Mikrofon aktif — ses bekleniyor";
+                elStatusText.style.color = "var(--accent-color)";
+                
+                analyzeLoop();
+            } catch (err) {
+                console.error(err);
+                if(err.name === 'NotAllowedError') {
+                    alert("Mikrofon izni verilmedi. Tarayıcı ayarlarından mikrofon erişimine izin verin.");
+                    elStatusText.textContent = "Mikrofon izni reddedildi.";
+                } else if(err.name === 'NotFoundError') {
+                    alert("Bu tarayıcı veya cihaz mikrofon erişimini desteklemiyor veya mikrofon bulunamadı.");
+                    elStatusText.textContent = "Mikrofon bulunamadı.";
+                } else {
+                    elStatusText.textContent = "Hata: " + err.message;
+                }
+                elStatusText.style.color = "var(--danger-color)";
+            }
+        }
+
+        function stopMicrophone() {
+            if (micStream) {
+                micStream.getTracks().forEach(track => track.stop());
+                micStream = null;
+            }
+            if (rafId) cancelAnimationFrame(rafId);
+            
+            elDisplayFreq.innerHTML = `--<span class="freq-unit"> Hz</span>`;
+            elStatusText.textContent = "Mikrofon kapalı";
+            elStatusText.style.color = "var(--text-muted)";
+            elConfidenceText.textContent = "—";
+            elSignalBar.style.width = "0%";
+            elSignalText.textContent = "%0";
+            currentDetectedFreq = null;
+            
+            // Grafikleri temizle
+            waveCtx.clearRect(0, 0, waveCanvas.width, waveCanvas.height);
+            specCtx.clearRect(0, 0, specCanvas.width, specCanvas.height);
+        }
+
+        function analyzeLoop() {
+            if (!analyser) return;
+            
+            const bufferLength = analyser.fftSize;
+            const timeData = new Float32Array(bufferLength);
+            const freqData = new Uint8Array(analyser.frequencyBinCount);
+            
+            analyser.getFloatTimeDomainData(timeData);
+            analyser.getByteFrequencyData(freqData);
+            
+            const result = autoCorrelate(timeData, audioCtx.sampleRate);
+            
+            // UI Güncelleme
+            let signalPct = Math.min(100, Math.floor(result.rms * 100 * 5)); // Görsel ayarlama için x5
+            elSignalBar.style.width = signalPct + "%";
+            elSignalText.textContent = "%" + signalPct;
+
+            if (result.pitch !== -1 && result.confidence > 0.85) {
+                currentDetectedFreq = result.pitch;
+                elDisplayFreq.innerHTML = `${result.pitch.toFixed(1)}<span class="freq-unit"> Hz</span>`;
+                elStatusText.textContent = "Algılanan Frekans";
+                let confPct = Math.floor(result.confidence * 100);
+                elConfidenceText.textContent = `%${confPct}`;
+            } else {
+                currentDetectedFreq = null;
+                elConfidenceText.textContent = "—";
+                if(result.rms < MIN_RMS) {
+                    elStatusText.textContent = "Ses algılanamadı";
+                } else {
+                    elStatusText.textContent = "Sinyal çok zayıf veya karmaşık";
+                }
+            }
+
+            drawGraphs(timeData, freqData);
+            rafId = requestAnimationFrame(analyzeLoop);
+        }
+
+        function drawGraphs(timeData, freqData) {
+            // Ses Dalgası (Zaman Alanı)
+            waveCtx.fillStyle = '#0a0a0a';
+            waveCtx.fillRect(0, 0, waveCanvas.width, waveCanvas.height);
+            waveCtx.lineWidth = 2;
+            waveCtx.strokeStyle = 'var(--accent-color)';
+            waveCtx.beginPath();
+            
+            let sliceWidth = waveCanvas.width / timeData.length;
+            let x = 0;
+            for (let i = 0; i < timeData.length; i++) {
+                let v = timeData[i] * 0.5 + 0.5; // -1,1 aralığını 0,1'e çek
+                let y = v * waveCanvas.height;
+                if (i === 0) waveCtx.moveTo(x, y);
+                else waveCtx.lineTo(x, y);
+                x += sliceWidth;
+            }
+            waveCtx.stroke();
+
+            // Frekans Spektrumu (FFT)
+            specCtx.fillStyle = '#0a0a0a';
+            specCtx.fillRect(0, 0, specCanvas.width, specCanvas.height);
+            
+            let barWidth = (specCanvas.width / freqData.length) * 2.5;
+            let barHeight;
+            let xSpec = 0;
+            
+            for (let i = 0; i < freqData.length; i++) {
+                barHeight = freqData[i] / 255 * specCanvas.height;
+                // Enerji yoğunluğuna göre renk (düşük frekanslar yeşil, yüksekler mavi/mor)
+                specCtx.fillStyle = `hsl(${i / freqData.length * 280 + 120}, 100%, 50%)`;
+                specCtx.fillRect(xSpec, specCanvas.height - barHeight, barWidth, barHeight);
+                xSpec += barWidth + 1;
+            }
+        }
+
+        /** ----- FREKANS ÜRETİCİ (Oscillator) ----- **/
+        function playFrequency(freqValue) {
+            initAudioContext();
+            stopFrequency(); // Varsa öncekini durdur
+
+            const freq = parseFloat(freqValue);
+            if(isNaN(freq) || freq <= 0) return;
+
+            oscillator = audioCtx.createOscillator();
+            masterGain = audioCtx.createGain();
+            
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            
+            // Ses seviyesini ayarla
+            const volPct = parseInt(elVolSlider.value) / 100;
+            masterGain.gain.setValueAtTime(volPct, audioCtx.currentTime);
+            
+            oscillator.connect(masterGain);
+            masterGain.connect(audioCtx.destination);
+            
+            oscillator.start();
+            isPlayingGen = true;
+            
+            elGenFreqInput.value = freq;
+            elGenStatus.innerHTML = `${freq} Hz — Çalıyor 🎵`;
+        }
+
+        function stopFrequency() {
+            if (oscillator && isPlayingGen) {
+                oscillator.stop();
+                oscillator.disconnect();
+                masterGain.disconnect();
+                oscillator = null;
+                isPlayingGen = false;
+                elGenStatus.innerHTML = "";
+            }
+        }
+
+        /** ----- DOSYA ANALİZİ ----- **/
+        async function analyzeFile() {
+            const file = document.getElementById('fileInput').files[0];
+            if (!file) {
+                alert("Lütfen bir ses dosyası seçin.");
+                return;
+            }
+            
+            elFileResult.textContent = "Analiz ediliyor, lütfen bekleyin...";
+            elFileResult.style.color = "var(--text-muted)";
+            
+            try {
+                initAudioContext();
+                const arrayBuffer = await file.arrayBuffer();
+                // Tarayıcı bu veriyi çözer
+                const decodedAudio = await audioCtx.decodeAudioData(arrayBuffer);
+                
+                // İlk kanalı al
+                const channelData = decodedAudio.getChannelData(0);
+                const sampleRate = decodedAudio.sampleRate;
+                
+                // Tüm dosyayı taramak yerine, enerjisi en yüksek ve güvenli sonuç veren parçaları bul
+                const chunkSize = 4096;
+                let validPitches = [];
+                
+                for(let i = 0; i < channelData.length; i += chunkSize) {
+                    let chunk = channelData.slice(i, i + chunkSize);
+                    if(chunk.length === chunkSize) {
+                        let res = autoCorrelate(chunk, sampleRate);
+                        if(res.pitch !== -1 && res.confidence > 0.9 && res.rms > 0.05) {
+                            validPitches.push(res.pitch);
+                        }
+                    }
+                }
+
+                if(validPitches.length > 0) {
+                    // Aykırı değerleri filtreleyip medyanı (ortanca değeri) bulalım (Baskın frekans)
+                    validPitches.sort((a, b) => a - b);
+                    let medianFreq = validPitches[Math.floor(validPitches.length / 2)];
+                    
+                    elFileResult.innerHTML = `Dosya: ${file.name} <br> <span style="color:var(--accent-color)">Algılanan Temel Frekans: ${medianFreq.toFixed(1)} Hz</span>`;
+                } else {
+                    elFileResult.innerHTML = `Dosya: ${file.name} <br> <span style="color:var(--danger-color)">Net bir temel frekans/nota tespit edilemedi. (Ses karmaşık veya gürültülü olabilir)</span>`;
+                }
+            } catch (err) {
+                console.error(err);
+                elFileResult.innerHTML = `<span style="color:var(--danger-color)">Hata: Dosya okunamadı veya desteklenmeyen format.</span>`;
+            }
+        }
+
+        /** ----- LOCAL STORAGE & LİSTELEME ----- **/
+        let savedFrequencies = JSON.parse(localStorage.getItem('frekans_kayitlar') || '[]');
+
+        function renderSavedFrequencies() {
+            elSavedList.innerHTML = "";
+            if (savedFrequencies.length === 0) {
+                elSavedList.innerHTML = "<li style='color: var(--text-muted);'>Henüz kaydedilmiş frekans yok.</li>";
                 return;
             }
 
-            state.teachBuffer.sort((a, b) => a - b);
-            const medianHz = state.teachBuffer[Math.floor(state.teachBuffer.length / 2)];
-            
-            document.getElementById('teachHz').value = medianHz.toFixed(1);
-            status.innerText = `Ortalama Frekans: ${medianHz.toFixed(1)} Hz`;
-            
-        }, 3000);
-    }
-
-    function saveFrequency() {
-        const labelInput = document.getElementById('teachLabel').value.trim();
-        const hzInput = parseFloat(document.getElementById('teachHz').value);
-
-        if (!labelInput || !hzInput || hzInput <= 0) return;
-
-        const existing = state.tags.find(t => {
-            const diffRatio = Math.abs(hzInput - t.hz) / t.hz * 100;
-            return diffRatio <= state.settings.tolerancePct;
-        });
-
-        if (existing) {
-            const confirmSave = confirm(`Bu frekans "${existing.label}" (${existing.hz} Hz) kaydıyla tolerans sınırları içinde çakışıyor.\nDevam edilsin mi?`);
-            if (!confirmSave) return;
+            // Yeniden eskiye sıralı göster
+            [...savedFrequencies].reverse().forEach((item, idx) => {
+                const originalIndex = savedFrequencies.length - 1 - idx;
+                const li = document.createElement('li');
+                li.className = 'saved-item';
+                
+                li.innerHTML = `
+                    <div class="saved-info">
+                        <span class="saved-freq">${item.freq} Hz</span>
+                        <span class="saved-date">${item.date}</span>
+                    </div>
+                    <div class="saved-actions">
+                        <button class="primary" onclick="useFreqFromList(${item.freq})">Kullan</button>
+                        <button onclick="playFreqFromList(${item.freq})">▶ Çal</button>
+                        <button class="danger" onclick="deleteFreq(${originalIndex})">Sil</button>
+                    </div>
+                `;
+                elSavedList.appendChild(li);
+            });
         }
 
-        const newTag = {
-            id: Date.now().toString(),
-            label: labelInput,
-            hz: hzInput
-        };
-
-        state.tags.push(newTag);
-        saveData();
-        renderRecords();
-        
-        document.getElementById('teachLabel').value = '';
-        document.getElementById('teachHz').value = '';
-        document.getElementById('teachStatus').innerText = 'Sisteme kaydedildi.';
-        setTimeout(() => document.getElementById('teachStatus').innerText = '', 3000);
-    }
-
-    function deleteRecord(id) {
-        state.tags = state.tags.filter(t => t.id !== id);
-        saveData();
-        renderRecords();
-    }
-
-    // --- SES ÜRETİCİ (GÜNCELLENMİŞ VE DÜZELTİLMİŞ) ---
-    async function toggleGenerator() {
-        const btnText = document.getElementById('textGenPlay');
-        const btnIcon = document.getElementById('iconGenPlay');
-        const btn = document.getElementById('btnGenPlay');
-        
-        if (genOsc) {
-            // Aktif osilatör varsa durdur
-            try {
-                genOsc.stop();
-                genOsc.disconnect();
-            } catch(e) {}
-            if (genGain) genGain.disconnect();
-            
-            genOsc = null;
-            genGain = null;
-            
-            btnText.innerText = 'Sinyal Üret';
-            btnIcon.innerHTML = SVGS.play;
-            btn.style.backgroundColor = 'var(--accent)';
-            btn.style.color = '#000';
-        } else {
-            // Ses Motorunu Garantiye Al
-            await ensureAudioContext();
-
-            const hz = parseFloat(document.getElementById('genHz').value) || 440;
-            const type = document.getElementById('genType').value || 'sine';
-            const vol = (parseFloat(document.getElementById('genVol').value) || 25) / 100;
-
-            genOsc = audioCtx.createOscillator();
-            genGain = audioCtx.createGain();
-            
-            genOsc.type = type;
-            genOsc.frequency.setValueAtTime(hz, audioCtx.currentTime);
-            genGain.gain.setValueAtTime(vol, audioCtx.currentTime);
-
-            // Sadece hoparlöre/kulaklığa bağla (Analizöre göndermeyerek geri beslemeyi engeller)
-            genOsc.connect(genGain);
-            genGain.connect(audioCtx.destination);
-            
-            genOsc.start();
-            
-            btnText.innerText = 'Durdur';
-            btnIcon.innerHTML = SVGS.stop;
-            btn.style.backgroundColor = 'transparent';
-            btn.style.color = 'var(--text-main)';
-        }
-    }
-
-    function testRecord(hz) {
-        document.getElementById('genHz').value = hz;
-        if (!genOsc) toggleGenerator();
-        else {
-            if (genOsc && audioCtx) {
-                genOsc.frequency.setValueAtTime(hz, audioCtx.currentTime);
+        function saveCurrentFrequency() {
+            if (currentDetectedFreq === null) {
+                alert("Şu anda kaydedilecek net bir frekans algılanmıyor.");
+                return;
             }
+            
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('tr-TR', { day:'numeric', month:'long', year:'numeric' }) + ' ' + 
+                            now.toLocaleTimeString('tr-TR', { hour:'2-digit', minute:'2-digit' });
+            
+            savedFrequencies.push({
+                freq: currentDetectedFreq.toFixed(1),
+                date: dateStr
+            });
+            
+            localStorage.setItem('frekans_kayitlar', JSON.stringify(savedFrequencies));
+            renderSavedFrequencies();
         }
-        window.scrollTo({ top: document.getElementById('genHz').offsetTop - 100, behavior: 'smooth' });
-    }
 
-    function renderRecords() {
-        UI.recordsList.innerHTML = '';
-        if (state.tags.length === 0) {
-            UI.recordsList.innerHTML = '<p style="color: var(--border); font-size: 0.9rem;">Kayıt bulunamadı.</p>';
-            return;
+        function deleteFreq(index) {
+            savedFrequencies.splice(index, 1);
+            localStorage.setItem('frekans_kayitlar', JSON.stringify(savedFrequencies));
+            renderSavedFrequencies();
         }
 
-        const sortedTags = [...state.tags].sort((a, b) => a.hz - b.hz);
-
-        sortedTags.forEach(tag => {
-            const div = document.createElement('div');
-            div.className = 'record-card';
-            div.innerHTML = `
-                <div class="record-info">
-                    <span class="record-title">${tag.label}</span>
-                    <span class="record-hz">${tag.hz} Hz</span>
-                </div>
-                <div class="record-actions">
-                    <button onclick="testRecord(${tag.hz})" title="Test Et">
-                        <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-                    </button>
-                    <button onclick="deleteRecord('${tag.id}')" title="Sil">
-                        <svg viewBox="0 0 24 24" style="stroke: #ff5555;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                    </button>
-                </div>
-            `;
-            UI.recordsList.appendChild(div);
-        });
-    }
-
-    function saveData() {
-        localStorage.setItem('freqTagsV2', JSON.stringify(state.tags));
-        localStorage.setItem('freqSettingsV2', JSON.stringify(state.settings));
-    }
-
-    function loadData() {
-        const savedTags = localStorage.getItem('freqTagsV2') || localStorage.getItem('freqTags');
-        const savedSettings = localStorage.getItem('freqSettingsV2') || localStorage.getItem('freqSettings');
-        if (savedTags) state.tags = JSON.parse(savedTags);
-        if (savedSettings) state.settings = { ...state.settings, ...JSON.parse(savedSettings) };
-    }
-
-    function clearAllData() {
-        if (confirm("Sistemdeki tüm kayıtlar ve konfigürasyon silinecek. Onaylıyor musunuz?")) {
-            localStorage.removeItem('freqTagsV2');
-            localStorage.removeItem('freqSettingsV2');
-            localStorage.removeItem('freqTags');
-            state.tags = [];
-            renderRecords();
-            closeSettings();
-        }
-    }
-
-    function exportData() {
-        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state.tags));
-        const a = document.createElement('a');
-        a.setAttribute("href", dataStr);
-        a.setAttribute("download", "frekans_veritabani.json");
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-    }
-
-    function importData(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(event) {
-            try {
-                const imported = JSON.parse(event.target.result);
-                if (Array.isArray(imported)) {
-                    state.tags = imported;
-                    saveData();
-                    renderRecords();
-                    closeSettings();
-                }
-            } catch (err) {}
+        // Global context for inline onclick handlers
+        window.useFreqFromList = function(freq) {
+            elGenFreqInput.value = freq;
+            window.scrollTo({ top: elGenFreqInput.offsetTop - 100, behavior: 'smooth' });
         };
-        reader.readAsText(file);
-    }
+        
+        window.playFreqFromList = function(freq) {
+            elGenFreqInput.value = freq;
+            playFrequency(freq);
+        };
 
-    function openSettings() { document.getElementById('settingsModal').style.display = 'flex'; }
-    function closeSettings() { document.getElementById('settingsModal').style.display = 'none'; }
+        /** ----- EVENT LİSTENER'LAR ----- **/
+        document.getElementById('btnStartMic').addEventListener('click', startMicrophone);
+        document.getElementById('btnStopMic').addEventListener('click', stopMicrophone);
+        
+        document.getElementById('btnUseDetected').addEventListener('click', () => {
+            if (currentDetectedFreq) {
+                elGenFreqInput.value = currentDetectedFreq.toFixed(1);
+            } else {
+                alert("Aktarılacak algılanmış bir frekans yok.");
+            }
+        });
 
-    window.addEventListener('DOMContentLoaded', init);
+        document.getElementById('btnSaveFreq').addEventListener('click', saveCurrentFrequency);
 
-</script>
+        document.getElementById('btnPlayGen').addEventListener('click', () => {
+            playFrequency(elGenFreqInput.value);
+        });
+        
+        document.getElementById('btnStopGen').addEventListener('click', stopFrequency);
+
+        // Ses Seviyesi Değişimi
+        elVolSlider.addEventListener('input', (e) => {
+            const val = e.target.value;
+            elVolLabel.textContent = val + '%';
+            if (masterGain && isPlayingGen) {
+                masterGain.gain.setTargetAtTime(val / 100, audioCtx.currentTime, 0.05); // Yumuşak geçiş
+            }
+        });
+
+        document.getElementById('btnAnalyzeFile').addEventListener('click', analyzeFile);
+
+        // Başlangıç render
+        renderSavedFrequencies();
+
+    </script>
 </body>
 </html>
