@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Frekans Analiz & Etiketleme</title>
+    <style>
+        :root {
+            --bg-color: #0a0a0a;
+            --card-bg: #121212;
+            --card-hover: #1a1a1a;
+            --text-main: #ffffff;
+            --text-muted: #888888;
+            --accent: #ffffff;
+            --accent-hover: #dddddd;
+            --border: #262626;
+            --radius: 6px;
+            --font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-family);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.5;
+            padding: 40px 20px;
+            padding-bottom: 80px;
+        }
+
+        .container {
+            max-width: 760px;
+            margin: 0 auto;
+        }
+
+        header {
+            margin-bottom: 40px;
+        }
+
+        h1 { font-size: 1.25rem; font-weight: 500; letter-spacing: -0.5px; margin-bottom: 4px; }
+        h2 { font-size: 0.9rem; color: var(--text-muted); font-weight: 400; }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 24px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+        }
+
+        .card h3 {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Ana Tanıma Ekranı */
+        .main-display {
+            text-align: center;
+            padding: 60px 20px;
+            position: relative;
+            min-height: 280px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: border-color 0.3s ease;
+        }
+
+        .status-badge {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--border);
+        }
+
+        .detected-label {
+            font-size: clamp(3rem, 8vw, 5rem);
+            font-weight: 300;
+            letter-spacing: -2px;
+            margin: 10px 0;
+            line-height: 1;
+            word-break: break-word;
+        }
+
+        .detected-hz {
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            font-weight: 400;
+            letter-spacing: 1px;
+        }
+
+        .confidence {
+            margin-top: 15px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        /* Grafik */
+        canvas {
+            width: 100%;
+            height: 100px;
+            background: #000;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+        }
+
+        /* Butonlar & Kontroller */
+        .flex-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        
+        .flex-row > * { flex: 1; min-width: 140px; }
+
+        button {
+            background-color: var(--card-hover);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            padding: 12px 16px;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        button:hover { background-color: var(--border); }
+        button.primary { background-color: var(--accent); color: #000; border-color: var(--accent); }
+        button.primary:hover { background-color: var(--accent-hover); }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        input, select {
+            width: 100%;
+            padding: 12px 14px;
+            background: var(--bg-color);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            border-radius: var(--radius);
+            font-size: 0.95rem;
+            margin-bottom: 12px;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 6px; font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+        /* Kayıt Listesi */
+        .record-card {
+            border-bottom: 1px solid var(--border);
+            padding: 16px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .record-card:last-child { border-bottom: none; }
+        .record-info { display: flex; flex-direction: column; gap: 4px; }
+        .record-title { font-weight: 500; font-size: 1rem; }
+        .record-hz { color: var(--text-muted); font-size: 0.85rem; font-family: monospace; }
+        .record-actions { display: flex; gap: 8px; }
+        .record-actions button { padding: 8px; min-width: auto; }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(4px);
+            display: none; justify-content: center; align-items: center;
+            z-index: 1000; padding: 20px;
+        }
+        .modal {
+            background: var(--card-bg); border-radius: var(--radius);
+            width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto;
+            padding: 30px; border: 1px solid var(--border);
+        }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        .modal-header h3 { margin: 0; }
+        .modal-close { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 4px; }
+        .modal-close:hover { color: var(--text-main); background: none; }
+
+        /* Sliders */
+        .range-wrap { display: flex; align-items: center; gap: 12px; }
+        .range-wrap input[type="range"] { flex: 1; margin: 0; cursor: pointer; accent-color: var(--accent); }
+        .range-value { min-width: 45px; text-align: right; font-family: monospace; font-size: 0.9rem; color: var(--text-muted); }
+
+        .hidden { display: none !important; }
+        
+        /* SVG Icons */
+        svg { width: 18px; height: 18px; stroke-width: 1.5; stroke: currentColor; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+        @media (max-width: 480px) {
+            .flex-row { flex-direction: column; gap: 10px; }
+            .record-card { flex-direction: column; align-items: flex-start; gap: 12px; }
+            .record-actions { width: 100%; }
+            .record-actions button { flex: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Frekans Analiz Arayüzü</h1>
+        <h2>Sinyal tespiti ve etiketleme sistemi</h2>
+    </header>
+
+    <!-- Ana Ekran -->
+    <div class="card main-display" id="mainDisplay">
+        <div class="status-badge">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">Sistem Beklemede</span>
+        </div>
+        <div class="detected-label" id="mainLabel">--</div>
+        <div class="detected-hz" id="mainHz">Analiz için mikrofonu başlatın</div>
+        <div class="confidence hidden" id="mainConfidence">Eşleşme: --%</div>
+    </div>
+
+    <!-- Analiz ve Kontroller -->
+    <div class="card">
+        <h3>
+            <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+            Spektrum Analizi
+        </h3>
+        <canvas id="visualizer"></canvas>
+        
+        <div class="flex-row">
+            <button class="primary" id="btnMic" onclick="toggleMic()">
+                <svg viewBox="0 0 24 24" id="micIcon"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
+                <span id="btnMicText">Kayda Başla</span>
+            </button>
+            <button onclick="openSettings()">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                Ayarlar
+            </button>
+        </div>
+        <div class="flex-row">
+            <input type="file" id="audioFileInput" accept="audio/*" class="hidden" onchange="handleAudioFile(event)">
+            <button onclick="document.getElementById('audioFileInput').click()">
+                <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+                Ses Dosyası Yükle
+            </button>
+        </div>
+        <audio id="audioPlayer" controls style="width: 100%; display: none; margin-top: 12px; border-radius: 4px;"></audio>
+    </div>
+
+    <!-- Yeni Frekans Öğretme -->
+    <div class="card">
+        <h3>
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            Sinyal Tanımlama
+        </h3>
+        <div class="flex-row">
+            <div class="form-group" style="flex: 2;">
+                <label>Etiket Adı</label>
+                <input type="text" id="teachLabel" placeholder="Örn: Sistem A">
+            </div>
+            <div class="form-group" style="flex: 1;">
+                <label>Frekans (Hz)</label>
+                <input type="number" id="teachHz" placeholder="0.0" step="0.1">
+            </div>
+        </div>
+        <div class="flex-row">
+            <button onclick="startTeaching()" id="btnTeachMic">
+                <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path></svg>
+                Ortamdan Dinle
+            </button>
+            <button class="primary" onclick="saveFrequency()">
+                <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                Sisteme Kaydet
+            </button>
+        </div>
+        <div id="teachStatus" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 12px;"></div>
+    </div>
+
+    <!-- Öğretilen Frekanslar -->
+    <div class="card">
+        <h3>
+            <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+            Tanımlı Sinyaller
+        </h3>
+        <div id="recordsList">
+            <p style="color: var(--border); font-size: 0.9rem;">Kayıt bulunamadı.</p>
+        </div>
+    </div>
+
+    <!-- Frekans Üretici -->
+    <div class="card">
+        <h3>
+            <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+            Sinyal Üretici
+        </h3>
+        <div class="flex-row">
+            <div class="form-group">
+                <label>Çıkış Frekansı (Hz)</label>
+                <input type="number" id="genHz" value="440">
+            </div>
+            <div class="form-group">
+                <label>Dalga Tipi</label>
+                <select id="genType">
+                    <option value="sine">Sinüs (Sine)</option>
+                    <option value="square">Kare (Square)</option>
+                    <option value="triangle">Üçgen (Triangle)</option>
+                    <option value="sawtooth">Testere (Sawtooth)</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Genlik / Ses Seviyesi</label>
+            <div class="range-wrap">
+                <input type="range" id="genVol" min="0" max="100" value="25">
+                <span class="range-value" id="genVolVal">%25</span>
+            </div>
+        </div>
+        <div class="flex-row">
+            <button class="primary" id="btnGenPlay" onclick="toggleGenerator()">
+                <svg viewBox="0 0 24 24" id="iconGenPlay"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                <span id="textGenPlay">Sinyal Üret</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Ayarlar Modalı -->
+<div class="modal-overlay" id="settingsModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Konfigürasyon</h3>
+            <button class="modal-close" onclick="closeSettings()">
+                <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+        </div>
+        
+        <div class="form-group">
+            <label>Eşleşme Toleransı (± %)</label>
+            <div class="range-wrap">
+                <input type="range" id="setTolerance" min="0.1" max="15" step="0.1" value="3.0">
+                <span class="range-value" id="setToleranceVal">%3.0</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Gürültü Eşiği (Min Ses Seviyesi)</label>
+            <div class="range-wrap">
+                <input type="range" id="setMinVol" min="1" max="50" value="5">
+                <span class="range-value" id="setMinVolVal">%5</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Minimum Güven Skoru (%)</label>
+            <div class="range-wrap">
+                <input type="range" id="setMinConf" min="50" max="99" value="80">
+                <span class="range-value" id="setMinConfVal">%80</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Analiz Kararlılığı (Kare Sayısı)</label>
+            <div class="range-wrap">
+                <input type="range" id="setStability" min="1" max="20" value="5">
+                <span class="range-value" id="setStabilityVal">5</span>
+            </div>
+        </div>
+
+        <div style="height: 1px; background: var(--border); margin: 24px 0;"></div>
+        
+        <div class="form-group">
+            <label>Veritabanı İşlemleri</label>
+            <div class="flex-row">
+                <button onclick="exportData()">
+                    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Dışa Aktar
+                </button>
+                <button onclick="document.getElementById('importFile').click()">
+                    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    İçe Aktar
+                </button>
+                <input type="file" id="importFile" accept=".json" class="hidden" onchange="importData(event)">
+            </div>
+            <button style="width: 100%; margin-top: 8px; color: #ff5555; border-color: #331111;" onclick="clearAllData()">
+                <svg viewBox="0 0 24 24" style="stroke: #ff5555;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                Tüm Kayıtları Sil
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const state = {
+        isMicActive: false,
+        isTeaching: false,
+        teachBuffer: [],
+        history: [],
+        tags: [],
+        settings: {
+            tolerancePct: 3.0,
+            minVolume: 5,
+            minConfidence: 80,
+            stabilityFrames: 5
+        }
+    };
+
+    let audioCtx, analyser, micStream, mediaSource, fileSource, genOsc, genGain;
+    const FFT_SIZE = 4096;
+
+    const UI = {
+        mainDisplay: document.getElementById('mainDisplay'),
+        mainLabel: document.getElementById('mainLabel'),
+        mainHz: document.getElementById('mainHz'),
+        mainConf: document.getElementById('mainConfidence'),
+        statusText: document.getElementById('statusText'),
+        statusDot: document.getElementById('statusDot'),
+        canvas: document.getElementById('visualizer'),
+        btnMic: document.getElementById('btnMic'),
+        btnMicText: document.getElementById('btnMicText'),
+        micIcon: document.getElementById('micIcon'),
+        recordsList: document.getElementById('recordsList'),
+        audioPlayer: document.getElementById('audioPlayer')
+    };
+    
+    const canvasCtx = UI.canvas.getContext('2d');
+
+    const SVGS = {
+        mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line>',
+        stop: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>',
+        play: '<polygon points="5 3 19 12 5 21 5 3"></polygon>'
+    };
+
+    function init() {
+        loadData();
+        setupEventListeners();
+        renderRecords();
+        updateUIState('idle');
+    }
+
+    function setupEventListeners() {
+        const bindSlider = (id, stateKey, suffix = '') => {
+            const el = document.getElementById(id);
+            const valEl = document.getElementById(id + 'Val');
+            el.value = state.settings[stateKey];
+            valEl.innerText = el.value + suffix;
+            el.addEventListener('input', (e) => {
+                state.settings[stateKey] = parseFloat(e.target.value);
+                valEl.innerText = e.target.value + suffix;
+                saveData();
+            });
+        };
+
+        bindSlider('setTolerance', 'tolerancePct', '%');
+        bindSlider('setMinVol', 'minVolume', '%');
+        bindSlider('setMinConf', 'minConfidence', '%');
+        bindSlider('setStability', 'stabilityFrames', '');
+
+        document.getElementById('genVol').addEventListener('input', (e) => {
+            document.getElementById('genVolVal').innerText = '%' + e.target.value;
+            if (genGain) genGain.gain.value = e.target.value / 100;
+        });
+
+        document.getElementById('genHz').addEventListener('input', (e) => {
+            if (genOsc) genOsc.frequency.value = e.target.value;
+        });
+        document.getElementById('genType').addEventListener('change', (e) => {
+            if (genOsc) genOsc.type = e.target.value;
+        });
+    }
+
+    async function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = FFT_SIZE;
+            analyser.smoothingTimeConstant = 0.8;
+            requestAnimationFrame(analysisLoop);
+        }
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+    }
+
+    async function toggleMic() {
+        await initAudio();
+        
+        if (state.isMicActive) {
+            if (micStream) micStream.getTracks().forEach(t => t.stop());
+            if (mediaSource) mediaSource.disconnect();
+            state.isMicActive = false;
+            
+            UI.btnMicText.innerText = 'Kayda Başla';
+            UI.micIcon.innerHTML = SVGS.mic;
+            UI.btnMic.style.backgroundColor = 'var(--accent)';
+            UI.btnMic.style.color = '#000';
+            updateUIState('idle');
+        } else {
+            try {
+                micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+                mediaSource = audioCtx.createMediaStreamSource(micStream);
+                mediaSource.connect(analyser);
+                state.isMicActive = true;
+                
+                UI.btnMicText.innerText = 'Durdur';
+                UI.micIcon.innerHTML = SVGS.stop;
+                UI.btnMic.style.backgroundColor = 'transparent';
+                UI.btnMic.style.color = 'var(--text-main)';
+                updateUIState('listening');
+            } catch (err) {
+                console.error(err);
+            }
+        }
+    }
+
+    function handleAudioFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        
+        initAudio();
+        const url = URL.createObjectURL(file);
+        UI.audioPlayer.src = url;
+        UI.audioPlayer.style.display = 'block';
+        
+        if (!fileSource) {
+            fileSource = audioCtx.createMediaElementSource(UI.audioPlayer);
+            fileSource.connect(analyser);
+            fileSource.connect(audioCtx.destination);
+        }
+        
+        UI.audioPlayer.play();
+        state.isMicActive = true;
+        updateUIState('listening');
+    }
+
+    function autoCorrelate(buf, sampleRate) {
+        let SIZE = buf.length;
+        let rms = 0;
+        for (let i = 0; i < SIZE; i++) rms += buf[i] * buf[i];
+        rms = Math.sqrt(rms / SIZE);
+        
+        if (rms < (state.settings.minVolume / 100)) return -1;
+
+        let r1 = 0, r2 = SIZE - 1, thres = 0.2;
+        for (let i = 0; i < SIZE / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+        for (let i = 1; i < SIZE / 2; i++) if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
+        
+        buf = buf.slice(r1, r2);
+        SIZE = buf.length;
+
+        let c = new Array(SIZE).fill(0);
+        for (let i = 0; i < SIZE; i++) {
+            for (let j = 0; j < SIZE - i; j++) {
+                c[i] = c[i] + buf[j] * buf[j + i];
+            }
+        }
+
+        let d = 0; while (c[d] > c[d + 1]) d++;
+        let maxval = -1, maxpos = -1;
+        for (let i = d; i < SIZE; i++) {
+            if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+        }
+        let T0 = maxpos;
+        
+        let x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
+        let a = (x1 + x3 - 2 * x2) / 2;
+        let b = (x3 - x1) / 2;
+        if (a) T0 = T0 - b / (2 * a);
+
+        return sampleRate / T0;
+    }
+
+    function analysisLoop() {
+        requestAnimationFrame(analysisLoop);
+        if (!analyser) return;
+
+        const w = UI.canvas.width = UI.canvas.offsetWidth;
+        const h = UI.canvas.height = UI.canvas.offsetHeight;
+        
+        const timeData = new Float32Array(analyser.fftSize);
+        analyser.getFloatTimeDomainData(timeData);
+        
+        const freqData = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(freqData);
+
+        canvasCtx.clearRect(0, 0, w, h);
+
+        const barWidth = (w / freqData.length) * 2.5;
+        let x = 0;
+        for (let i = 0; i < freqData.length; i++) {
+            const barHeight = (freqData[i] / 255) * (h / 2);
+            canvasCtx.fillStyle = `#333333`;
+            canvasCtx.fillRect(x, h - barHeight, barWidth, barHeight);
+            x += barWidth + 1;
+        }
+
+        canvasCtx.lineWidth = 1.5;
+        canvasCtx.strokeStyle = '#ffffff';
+        canvasCtx.beginPath();
+        const sliceWidth = w * 1.0 / timeData.length;
+        x = 0;
+        for (let i = 0; i < timeData.length; i++) {
+            const v = timeData[i] * 0.5; 
+            const y = (h / 4) + (v * h / 2);
+            if (i === 0) canvasCtx.moveTo(x, y);
+            else canvasCtx.lineTo(x, y);
+            x += sliceWidth;
+        }
+        canvasCtx.stroke();
+
+        if (!state.isMicActive && (!UI.audioPlayer.paused && !UI.audioPlayer.ended) === false) return;
+
+        let detectedHz = autoCorrelate(timeData, audioCtx.sampleRate);
+        
+        if (state.isTeaching) {
+            if (detectedHz !== -1 && detectedHz > 20 && detectedHz < 20000) {
+                state.teachBuffer.push(detectedHz);
+            }
+            return; 
+        }
+
+        processDetectedPitch(detectedHz, w, h);
+    }
+
+    function processDetectedPitch(hz, canvasW, canvasH) {
+        if (hz === -1 || isNaN(hz) || hz < 20 || hz > 20000) {
+            updateHistory(null);
+            return;
+        }
+
+        const nyquist = audioCtx.sampleRate / 2;
+        const markerX = (hz / nyquist) * canvasW;
+        canvasCtx.fillStyle = '#ffffff';
+        canvasCtx.fillRect(markerX, 0, 1, canvasH);
+
+        let bestMatch = null;
+        let highestConf = 0;
+
+        for (const tag of state.tags) {
+            const diffRatio = Math.abs(hz - tag.hz) / tag.hz * 100;
+            if (diffRatio <= state.settings.tolerancePct) {
+                const confRange = 100 - state.settings.minConfidence;
+                let conf = 100 - (diffRatio / state.settings.tolerancePct) * confRange;
+                
+                if (conf >= state.settings.minConfidence && conf > highestConf) {
+                    highestConf = conf;
+                    bestMatch = { ...tag, detectedHz: hz, conf: conf };
+                }
+            }
+        }
+
+        if (bestMatch) {
+            updateHistory(bestMatch);
+        } else {
+            updateHistory({ label: null, detectedHz: hz, conf: 0, isUnknown: true });
+        }
+    }
+
+    function updateHistory(result) {
+        state.history.push(result);
+        if (state.history.length > state.settings.stabilityFrames) {
+            state.history.shift();
+        }
+
+        const counts = {};
+        let validFrames = 0;
+
+        state.history.forEach(res => {
+            if (res === null) return;
+            validFrames++;
+            const key = res.label || 'UNKNOWN_FREQ';
+            counts[key] = (counts[key] || 0) + 1;
+        });
+
+        if (validFrames < Math.ceil(state.settings.stabilityFrames / 2)) {
+            updateUIState('waiting');
+            return;
+        }
+
+        let dominantLabelKey = null;
+        let maxCount = 0;
+        for (const [key, count] of Object.entries(counts)) {
+            if (count > maxCount) { maxCount = count; dominantLabelKey = key; }
+        }
+
+        const finalResult = [...state.history].reverse().find(r => r && (r.label || 'UNKNOWN_FREQ') === dominantLabelKey);
+
+        if (finalResult.isUnknown) {
+            updateUIState('raw', finalResult.detectedHz);
+        } else {
+            updateUIState('recognized', finalResult.detectedHz, finalResult.label, finalResult.conf);
+        }
+    }
+
+    function updateUIState(mode, hz = null, label = '', conf = 0) {
+        const formatHz = val => val ? val.toFixed(1) + ' Hz' : '--';
+        
+        UI.mainDisplay.style.borderColor = 'transparent';
+        UI.mainConf.classList.add('hidden');
+
+        switch(mode) {
+            case 'idle':
+                UI.statusDot.style.background = 'var(--border)';
+                UI.statusText.innerText = 'Beklemede';
+                UI.mainLabel.innerText = '--';
+                UI.mainLabel.style.color = 'var(--border)';
+                UI.mainHz.innerText = 'Analiz için başlatın';
+                break;
+            case 'waiting':
+                UI.statusDot.style.background = 'var(--text-muted)';
+                UI.statusText.innerText = 'Sinyal Bekleniyor...';
+                UI.mainLabel.innerText = '...';
+                UI.mainLabel.style.color = 'var(--text-muted)';
+                UI.mainHz.innerText = 'Sessizlik tespit edildi';
+                break;
+            case 'raw':
+                UI.statusDot.style.background = 'var(--text-muted)';
+                UI.statusText.innerText = 'Tanımsız Sinyal';
+                UI.mainLabel.innerText = formatHz(hz);
+                UI.mainLabel.style.color = 'var(--text-main)';
+                UI.mainHz.innerText = 'Kayıt dışı frekans tespit edildi';
+                break;
+            case 'recognized':
+                UI.statusDot.style.background = 'var(--text-main)';
+                UI.statusText.innerText = 'Sinyal Eşleşti';
+                UI.mainLabel.innerText = label;
+                UI.mainLabel.style.color = 'var(--text-main)';
+                UI.mainHz.innerText = formatHz(hz);
+                
+                UI.mainConf.innerText = `Güven Skoru: %${conf.toFixed(1)}`;
+                UI.mainConf.classList.remove('hidden');
+                break;
+        }
+    }
+
+    async function startTeaching() {
+        if (!state.isMicActive) await toggleMic();
+        
+        state.isTeaching = true;
+        state.teachBuffer = [];
+        const btn = document.getElementById('btnTeachMic');
+        const status = document.getElementById('teachStatus');
+        const originalHtml = btn.innerHTML;
+        
+        btn.disabled = true;
+        btn.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg> Analiz Ediliyor...';
+        status.innerText = "Sinyali stabil tutun...";
+
+        setTimeout(() => {
+            state.isTeaching = false;
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+            
+            if (state.teachBuffer.length === 0) {
+                status.innerText = "Sinyal tespit edilemedi.";
+                return;
+            }
+
+            state.teachBuffer.sort((a, b) => a - b);
+            const medianHz = state.teachBuffer[Math.floor(state.teachBuffer.length / 2)];
+            
+            document.getElementById('teachHz').value = medianHz.toFixed(1);
+            status.innerText = `Ortalama Frekans: ${medianHz.toFixed(1)} Hz`;
+            
+        }, 3000);
+    }
+
+    function saveFrequency() {
+        const labelInput = document.getElementById('teachLabel').value.trim();
+        const hzInput = parseFloat(document.getElementById('teachHz').value);
+
+        if (!labelInput || !hzInput || hzInput <= 0) return;
+
+        const existing = state.tags.find(t => {
+            const diffRatio = Math.abs(hzInput - t.hz) / t.hz * 100;
+            return diffRatio <= state.settings.tolerancePct;
+        });
+
+        if (existing) {
+            const confirmSave = confirm(`Bu frekans "${existing.label}" (${existing.hz} Hz) kaydıyla tolerans sınırları içinde çakışıyor.\nDevam edilsin mi?`);
+            if (!confirmSave) return;
+        }
+
+        const newTag = {
+            id: Date.now().toString(),
+            label: labelInput,
+            hz: hzInput
+        };
+
+        state.tags.push(newTag);
+        saveData();
+        renderRecords();
+        
+        document.getElementById('teachLabel').value = '';
+        document.getElementById('teachHz').value = '';
+        document.getElementById('teachStatus').innerText = 'Sisteme kaydedildi.';
+        setTimeout(() => document.getElementById('teachStatus').innerText = '', 3000);
+    }
+
+    function deleteRecord(id) {
+        state.tags = state.tags.filter(t => t.id !== id);
+        saveData();
+        renderRecords();
+    }
+
+    async function toggleGenerator() {
+        const btnText = document.getElementById('textGenPlay');
+        const btnIcon = document.getElementById('iconGenPlay');
+        const btn = document.getElementById('btnGenPlay');
+        
+        if (genOsc) {
+            genOsc.stop();
+            genOsc.disconnect();
+            genGain.disconnect();
+            genOsc = null;
+            btnText.innerText = 'Sinyal Üret';
+            btnIcon.innerHTML = SVGS.play;
+            btn.style.backgroundColor = 'var(--accent)';
+            btn.style.color = '#000';
+        } else {
+            await initAudio();
+            const hz = parseFloat(document.getElementById('genHz').value);
+            const type = document.getElementById('genType').value;
+            const vol = parseFloat(document.getElementById('genVol').value) / 100;
+
+            genOsc = audioCtx.createOscillator();
+            genGain = audioCtx.createGain();
+            
+            genOsc.type = type;
+            genOsc.frequency.value = hz;
+            genGain.gain.value = vol;
+
+            genOsc.connect(genGain);
+            genGain.connect(analyser);
+            genGain.connect(audioCtx.destination);
+            
+            genOsc.start();
+            btnText.innerText = 'Durdur';
+            btnIcon.innerHTML = SVGS.stop;
+            btn.style.backgroundColor = 'transparent';
+            btn.style.color = 'var(--text-main)';
+        }
+    }
+
+    function testRecord(hz) {
+        document.getElementById('genHz').value = hz;
+        if (!genOsc) toggleGenerator();
+        else genOsc.frequency.value = hz;
+        window.scrollTo({ top: document.getElementById('genHz').offsetTop - 100, behavior: 'smooth' });
+    }
+
+    function renderRecords() {
+        UI.recordsList.innerHTML = '';
+        if (state.tags.length === 0) {
+            UI.recordsList.innerHTML = '<p style="color: var(--border); font-size: 0.9rem;">Kayıt bulunamadı.</p>';
+            return;
+        }
+
+        const sortedTags = [...state.tags].sort((a, b) => a.hz - b.hz);
+
+        sortedTags.forEach(tag => {
+            const div = document.createElement('div');
+            div.className = 'record-card';
+            div.innerHTML = `
+                <div class="record-info">
+                    <span class="record-title">${tag.label}</span>
+                    <span class="record-hz">${tag.hz} Hz</span>
+                </div>
+                <div class="record-actions">
+                    <button onclick="testRecord(${tag.hz})" title="Test Et">
+                        <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                    </button>
+                    <button onclick="deleteRecord('${tag.id}')" title="Sil">
+                        <svg viewBox="0 0 24 24" style="stroke: #ff5555;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                    </button>
+                </div>
+            `;
+            UI.recordsList.appendChild(div);
+        });
+    }
+
+    function saveData() {
+        localStorage.setItem('freqTagsV2', JSON.stringify(state.tags));
+        localStorage.setItem('freqSettingsV2', JSON.stringify(state.settings));
+    }
+
+    function loadData() {
+        const savedTags = localStorage.getItem('freqTagsV2') || localStorage.getItem('freqTags');
+        const savedSettings = localStorage.getItem('freqSettingsV2') || localStorage.getItem('freqSettings');
+        if (savedTags) state.tags = JSON.parse(savedTags);
+        if (savedSettings) state.settings = { ...state.settings, ...JSON.parse(savedSettings) };
+    }
+
+    function clearAllData() {
+        if (confirm("Sistemdeki tüm kayıtlar ve konfigürasyon silinecek. Onaylıyor musunuz?")) {
+            localStorage.removeItem('freqTagsV2');
+            localStorage.removeItem('freqSettingsV2');
+            localStorage.removeItem('freqTags');
+            state.tags = [];
+            renderRecords();
+            closeSettings();
+        }
+    }
+
+    function exportData() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state.tags));
+        const a = document.createElement('a');
+        a.setAttribute("href", dataStr);
+        a.setAttribute("download", "frekans_veritabani.json");
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    }
+
+    function importData(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            try {
+                const imported = JSON.parse(event.target.result);
+                if (Array.isArray(imported)) {
+                    state.tags = imported;
+                    saveData();
+                    renderRecords();
+                    closeSettings();
+                }
+            } catch (err) {}
+        };
+        reader.readAsText(file);
+    }
+
+    function openSettings() { document.getElementById('settingsModal').style.display = 'flex'; }
+    function closeSettings() { document.getElementById('settingsModal').style.display = 'none'; }
+
+    window.addEventListener('DOMContentLoaded', init);
+
+</script>
+</body>
+</html>
