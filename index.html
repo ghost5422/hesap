@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DTMF Key Detector</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  *{box-sizing:border-box} body{margin:0;background:#080b12;color:#e8edf5;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  .card{background:rgba(17,23,34,.88);border:1px solid #273142;box-shadow:0 20px 60px rgba(0,0,0,.28)}
+  .mono{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  button{transition:.15s ease} button:active{transform:scale(.98)}
+  canvas{width:100%;height:120px;display:block}
+</style>
+</head>
+<body>
+<main class="min-h-screen max-w-5xl mx-auto p-4 sm:p-6">
+  <header class="flex items-center justify-between gap-4 mb-5">
+    <div>
+      <div class="text-xs uppercase tracking-[.22em] text-slate-500">Audio analysis</div>
+      <h1 class="text-2xl sm:text-3xl font-semibold mt-1">DTMF Key Detector</h1>
+      <p class="text-sm text-slate-400 mt-1">Mikrofon sesinden telefon tuşunun 1–9 karşılığını gerçek zamanlı algılar.</p>
+    </div>
+    <div id="statusDot" class="w-3 h-3 rounded-full bg-slate-600"></div>
+  </header>
+
+  <section class="card rounded-2xl p-4 sm:p-6">
+    <div class="grid md:grid-cols-[1fr_320px] gap-5">
+      <div>
+        <div class="flex flex-wrap gap-2 mb-4">
+          <button id="start" class="px-4 py-2.5 rounded-xl bg-white text-slate-950 font-semibold">Mikrofonu Başlat</button>
+          <button id="stop" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 border border-slate-700">Durdur</button>
+          <button id="clear" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 border border-slate-700">Geçmişi Temizle</button>
+        </div>
+        <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-4">
+          <div class="text-xs text-slate-500 uppercase tracking-wider">Algılanan tuş</div>
+          <div id="key" class="text-[100px] leading-none font-bold text-center mono py-5">—</div>
+          <div id="pair" class="text-center text-sm text-slate-400 mono">Hazır değil</div>
+        </div>
+        <div class="mt-4 rounded-2xl bg-slate-950/70 border border-slate-800 overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-800 flex justify-between">
+            <span class="text-sm font-medium">Canlı sinyal</span><span id="level" class="text-xs text-slate-500 mono">0.000</span>
+          </div>
+          <canvas id="scope"></canvas>
+        </div>
+      </div>
+
+      <aside class="rounded-2xl bg-slate-950/60 border border-slate-800 p-4">
+        <div class="text-sm font-semibold mb-3">DTMF frekans tablosu</div>
+        <div id="table" class="grid grid-cols-3 gap-2"></div>
+        <div class="mt-5 pt-4 border-t border-slate-800">
+          <label class="text-xs text-slate-500">Hassasiyet</label>
+          <input id="threshold" type="range" min="-65" max="-15" value="-42" class="w-full mt-2">
+          <div class="flex justify-between text-xs text-slate-500 mono"><span>-65 dB</span><span id="thVal">-42 dB</span><span>-15 dB</span></div>
+          <p class="text-xs text-slate-500 mt-3 leading-relaxed">Telefon hoparlöründen gelen gerçek DTMF tonları için orta seviyede hassasiyet önerilir.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="card rounded-2xl p-4 sm:p-6 mt-5">
+    <div class="flex justify-between items-center mb-3">
+      <div><div class="text-sm font-semibold">Algılama geçmişi</div><div class="text-xs text-slate-500">Son algılanan tuşlar</div></div>
+      <div id="count" class="text-xs text-slate-500 mono">0 kayıt</div>
+    </div>
+    <div id="history" class="flex flex-wrap gap-2 min-h-12"></div>
+  </section>
+
+  <footer class="text-xs text-slate-600 text-center py-5">Yerel analiz — ses verisi sunucuya gönderilmez.</footer>
+</main>
+
+<script>
+const DTMF = {
+ '1':[697,1209],'2':[697,1336],'3':[697,1477],
+ '4':[770,1209],'5':[770,1336],'6':[770,1477],
+ '7':[852,1209],'8':[852,1336],'9':[852,1477]
+};
+const LOW=[697,770,852], HIGH=[1209,1336,1477];
+let ctx, analyser, source, stream, data, running=false, lastKey=null, lastTime=0, history=[];
+const $=id=>document.getElementById(id);
+const canvas=$('scope'), c=canvas.getContext('2d');
+
+Object.entries(DTMF).forEach(([k,[a,b]])=>{
+ const el=document.createElement('div');
+ el.className='rounded-xl border border-slate-800 bg-slate-900/70 p-2 text-center';
+ el.innerHTML=`<div class="text-lg font-semibold mono">${k}</div><div class="text-[10px] text-slate-500 mono">${a} / ${b}</div>`;
+ $('table').appendChild(el);
+});
+
+$('threshold').oninput=e=>$('thVal').textContent=e.target.value+' dB';
+
+function goertzel(buf, freq, sr){
+ const n=buf.length, k=Math.round(n*freq/sr), w=2*Math.PI*k/n, coeff=2*Math.cos(w);
+ let s0=0,s1=0,s2=0;
+ for(let i=0;i<n;i++){s0=buf[i]+coeff*s1-s2;s2=s1;s1=s0}
+ return s1*s1+s2*s2-coeff*s1*s2;
+}
+function rms(buf){let s=0;for(const x of buf)s+=x*x;return Math.sqrt(s/buf.length)}
+function db(x){return 20*Math.log10(Math.max(x,1e-9))}
+
+function detect(){
+ if(!running)return;
+ analyser.getFloatTimeDomainData(data);
+ const r=rms(data), levelDb=db(r);
+ $('level').textContent=r.toFixed(3)+'  '+levelDb.toFixed(1)+' dB';
+
+ const low=LOW.map(f=>goertzel(data,f,ctx.sampleRate));
+ const high=HIGH.map(f=>goertzel(data,f,ctx.sampleRate));
+ const li=low.indexOf(Math.max(...low)), hi=high.indexOf(Math.max(...high));
+ const total=low.reduce((a,b)=>a+b,0)+high.reduce((a,b)=>a+b,0);
+ const lp=low[li]/Math.max(1e-12,low.reduce((a,b)=>a+b,0));
+ const hp=high[hi]/Math.max(1e-12,high.reduce((a,b)=>a+b,0));
+ const threshold=Number($('threshold').value);
+
+ let key=null;
+ if(levelDb>threshold && lp>.45 && hp>.45){
+   key=Object.keys(DTMF).find(k=>DTMF[k][0]===LOW[li]&&DTMF[k][1]===HIGH[hi])||null;
+ }
+ if(key && (key!==lastKey || performance.now()-lastTime>180)){
+   lastKey=key; lastTime=performance.now(); addKey(key,LOW[li],HIGH[hi]);
+ }
+ if(!key && levelDb < threshold-5) lastKey=null;
+ draw();
+ requestAnimationFrame(detect);
+}
+function addKey(k,a,b){
+ $('key').textContent=k; $('pair').textContent=`${a} Hz + ${b} Hz`;
+ history.unshift(k); history=history.slice(0,60);
+ $('history').innerHTML=history.map((x,i)=>`<span class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 mono text-sm">${x}</span>`).join('');
+ $('count').textContent=history.length+' kayıt';
+}
+function draw(){
+ const w=canvas.width=canvas.clientWidth*devicePixelRatio, h=canvas.height=canvas.clientHeight*devicePixelRatio;
+ c.clearRect(0,0,w,h); analyser.getByteTimeDomainData(new Uint8Array(analyser.fftSize));
+ const arr=new Uint8Array(analyser.fftSize); analyser.getByteTimeDomainData(arr);
+ c.beginPath(); c.lineWidth=2;
+ for(let i=0;i<arr.length;i++){const x=i/(arr.length-1)*w,y=h/2+(arr[i]-128)*h/280;i?c.lineTo(x,y):c.moveTo(x,y)}
+ c.stroke();
+}
+async function start(){
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  await ctx.resume();
+  source=ctx.createMediaStreamSource(stream);
+  analyser=ctx.createAnalyser(); analyser.fftSize=2048; analyser.smoothingTimeConstant=.05;
+  source.connect(analyser); data=new Float32Array(analyser.fftSize); running=true;
+  $('statusDot').className='w-3 h-3 rounded-full bg-emerald-400'; $('pair').textContent='Dinleniyor';
+  detect();
+ }catch(e){alert('Mikrofon erişimi başlatılamadı. Tarayıcı izinlerini kontrol edin.'); console.error(e)}
+}
+function stop(){
+ running=false; if(stream)stream.getTracks().forEach(t=>t.stop()); if(ctx)ctx.close();
+ $('statusDot').className='w-3 h-3 rounded-full bg-slate-600'; $('pair').textContent='Durduruldu';
+}
+$('start').onclick=start; $('stop').onclick=stop;
+$('clear').onclick=()=>{history=[];$('history').innerHTML='';$('count').textContent='0 kayıt';$('key').textContent='—';$('pair').textContent=running?'Dinleniyor':'Hazır değil'};
+window.addEventListener('resize',()=>{if(running)draw()});
+</script>
+</body>
+</html>
