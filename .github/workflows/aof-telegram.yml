@@ -1,0 +1,36 @@
+name: AOF Telegram Bildirimleri
+
+on:
+  schedule:
+    - cron: '17 5-19/2 * * *'
+    - cron: '13 6 * * *'
+
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Bildirim türü
+        type: choice
+        options:
+          - motivation
+          - daily
+        default: motivation
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Telegram bildirimi gönder
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          PANEL_URL: ${{ vars.PANEL_URL }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || (github.event.schedule == '13 6 * * *' && 'daily' || 'motivation') }}
+        run: python3 scripts/aof_telegram.py --mode "$MODE"
